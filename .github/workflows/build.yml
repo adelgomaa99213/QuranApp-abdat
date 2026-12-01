@@ -28,10 +28,16 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
-      - name: Unzip Root_fixed.zip
+      - name: Unzip Project Archive (if exists)
         run: |
-          unzip -o Root_fixed.zip
-          rm Root_fixed.zip
+          ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Found zip file: $ZIP_FILE"
+            unzip -o "$ZIP_FILE"
+            rm "$ZIP_FILE"
+          else
+            echo "No zip file found, proceeding with existing repository files..."
+          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -47,13 +53,15 @@ jobs:
       - name: Prepare Audio Directory & Build APK
         run: |
           SETTINGS_PATH=$(find . -name "settings.gradle*" | head -n 1)
+          if [ -z "$SETTINGS_PATH" ]; then
+            echo "Error: Could not find settings.gradle! Please upload the Android project files."
+            exit 1
+          fi
           PROJECT_DIR=$(dirname "$SETTINGS_PATH")
           cd "$PROJECT_DIR"
 
-          # إنشاء المسار الواضح المخصص لملفات الصوت
           mkdir -p app/src/main/assets/audio
 
-          # إذا لم يتم تفعيل خيار الصوت، يتم حذف أي ملفات صوت مؤقتاً لتسريع البناء
           if [ "${{ github.event.inputs.include_audio }}" != "true" ]; then
             rm -rf app/src/main/assets/audio/*
             rm -rf app/src/main/res/raw/*.opus app/src/main/res/raw/*.mp3
